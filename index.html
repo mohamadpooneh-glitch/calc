@@ -1,0 +1,632 @@
+﻿<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<link rel="manifest" href="manifest.json">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ماشین‌حساب من</title>
+  <style>
+    * { box-sizing: border-box; }
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f172a">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script>
+  // ثبت Service Worker
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js')
+        .then(() => console.log('✅ Service Worker ثبت شد'))
+        .catch(err => console.log('❌ خطا:', err));
+    });
+  }
+</script>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Tahoma, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .calculator {
+      background: #1e293b;
+      border-radius: 20px;
+      padding: 20px;
+      width: 360px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    }
+
+    /* ردیف بالا: دکمه DEG/RAD + input */
+    .top-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .angle-btn {
+      padding: 0 15px;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      background: #0f172a;
+      color: #5eead4;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: monospace;
+    }
+
+    .angle-btn:hover {
+      background: #1e293b;
+      border-color: #2dd4bf;
+    }
+
+    #exprInput {
+      flex: 1;
+      min-width: 0;
+      padding: 15px;
+      font-size: 18px;
+      text-align: right;
+      direction: ltr;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      background: #0f172a;
+      color: #5eead4;
+      outline: none;
+      font-family: monospace;
+    }
+
+    #result {
+      text-align: right;
+      font-size: 22px;
+      font-weight: bold;
+      color: #5eead4;
+      min-height: 30px;
+      margin-bottom: 15px;
+      direction: ltr;
+      font-family: monospace;
+      overflow-wrap: anywhere;
+    }
+
+    /* تب‌های صفحه‌کلید */
+    .pad-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 4px;
+      background: #0f172a;
+      border-radius: 10px;
+      margin-bottom: 10px;
+    }
+
+    .pad-tab {
+      padding: 8px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: #94a3b8;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: inherit;
+    }
+
+    .pad-tab:hover { color: #e2e8f0; }
+
+    .pad-tab.active {
+      background: rgba(45, 212, 191, 0.15);
+      color: #5eead4;
+    }
+
+    /* کلیدها */
+    .keys {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .key {
+      height: 55px;
+      border: 0;
+      border-radius: 12px;
+      font-size: 18px;
+      font-weight: bold;
+      cursor: pointer;
+      background: #334155;
+      color: #fff;
+      transition: transform 0.1s, background 0.2s;
+      font-family: inherit;
+    }
+
+    .key:hover { background: #475569; }
+    .key:active { transform: scale(0.95); }
+
+    .key.op { background: #0284c7; }
+    .key.eq { background: #2dd4bf; color: #0f172a; }
+    .key.del { background: #ef4444; }
+    .key.clear { background: #f59e0b; color: #0f172a; }
+
+    .key.fn {
+      background: #1e293b;
+      color: #a78bfa;
+      font-size: 14px;
+    }
+
+    .key.fn:hover {
+      background: #334155;
+      color: #c4b5fd;
+    }
+
+    /* صفحه‌کلید علمی */
+    .sci-keys .key {
+      height: 45px;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="calculator">
+    <div class="top-row">
+      <button id="angleBtn" class="angle-btn" title="تغییر واحد زاویه">DEG</button>
+      <input id="exprInput" type="text" dir="ltr" placeholder="عبارت را بنویسید" readonly>
+    </div>
+    <div id="result">0</div>
+
+    <!-- تب‌های صفحه‌کلید -->
+    <div class="pad-tabs">
+      <button class="pad-tab active" data-pad="basic">پایه</button>
+      <button class="pad-tab" data-pad="sci">علمی</button>
+    </div>
+
+    <!-- صفحه‌کلید پایه -->
+    <div class="keys" id="basicPad">
+      <button class="key clear" data-ins="C">C</button>
+      <button class="key del" data-ins="⌫">⌫</button>
+      <button class="key op" data-ins="(">(</button>
+      <button class="key op" data-ins=")">)</button>
+
+      <button class="key" data-ins="7">7</button>
+      <button class="key" data-ins="8">8</button>
+      <button class="key" data-ins="9">9</button>
+      <button class="key op" data-ins="/">÷</button>
+
+      <button class="key" data-ins="4">4</button>
+      <button class="key" data-ins="5">5</button>
+      <button class="key" data-ins="6">6</button>
+      <button class="key op" data-ins="*">×</button>
+
+      <button class="key" data-ins="1">1</button>
+      <button class="key" data-ins="2">2</button>
+      <button class="key" data-ins="3">3</button>
+      <button class="key op" data-ins="-">−</button>
+
+      <button class="key" data-ins="0">0</button>
+      <button class="key" data-ins=".">.</button>
+      <button class="key op" data-ins="^">^</button>
+      <button class="key op" data-ins="+">+</button>
+
+      <button class="key op" data-ins="%">%</button>
+      <button class="key op" data-ins="!">!</button>
+      <button class="key op" data-ins="pi">π</button>
+      <button class="key eq" data-ins="=">=</button>
+    </div>
+
+    <!-- صفحه‌کلید علمی -->
+    <div class="keys sci-keys" id="sciPad" hidden>
+      <button class="key fn" data-ins="sin(">sin</button>
+      <button class="key fn" data-ins="cos(">cos</button>
+      <button class="key fn" data-ins="tan(">tan</button>
+      <button class="key fn" data-ins="cot(">cot</button>
+
+      <button class="key fn" data-ins="asin(">asin</button>
+      <button class="key fn" data-ins="acos(">acos</button>
+      <button class="key fn" data-ins="atan(">atan</button>
+      <button class="key fn" data-ins="atan2(">atan2</button>
+
+      <button class="key fn" data-ins="sinh(">sinh</button>
+      <button class="key fn" data-ins="cosh(">cosh</button>
+      <button class="key fn" data-ins="tanh(">tanh</button>
+      <button class="key fn" data-ins="ln(">ln</button>
+
+      <button class="key fn" data-ins="log(">log</button>
+      <button class="key fn" data-ins="log2(">log₂</button>
+      <button class="key fn" data-ins="exp(">eˣ</button>
+      <button class="key fn" data-ins="sqrt(">√</button>
+
+      <button class="key fn" data-ins="cbrt(">∛</button>
+      <button class="key fn" data-ins="root(">ⁿ√</button>
+      <button class="key fn" data-ins="pow(">xʸ</button>
+      <button class="key fn" data-ins="abs(">|x|</button>
+
+      <button class="key fn" data-ins="floor(">floor</button>
+      <button class="key fn" data-ins="ceil(">ceil</button>
+      <button class="key fn" data-ins="round(">round</button>
+      <button class="key fn" data-ins="trunc(">trunc</button>
+
+      <button class="key fn" data-ins="frac(">frac</button>
+      <button class="key fn" data-ins="sign(">sign</button>
+      <button class="key fn" data-ins="gamma(">Γ</button>
+      <button class="key fn" data-ins="fact(">n!</button>
+
+      <button class="key fn" data-ins="ncr(">nCr</button>
+      <button class="key fn" data-ins="npr(">nPr</button>
+      <button class="key fn" data-ins="gcd(">gcd</button>
+      <button class="key fn" data-ins="lcm(">lcm</button>
+
+      <button class="key fn" data-ins="mod(">mod</button>
+      <button class="key fn" data-ins="min(">min</button>
+      <button class="key fn" data-ins="max(">max</button>
+      <button class="key fn" data-ins="hypot(">hypot</button>
+
+      <button class="key fn" data-ins="e">e</button>
+      <button class="key fn" data-ins="phi">φ</button>
+      <button class="key fn" data-ins="tau">τ</button>
+      <button class="key fn" data-ins="rand()">rand</button>
+    </div>
+  </div>
+
+  <script>
+    /* ============================================================
+       موتور محاسبه — نسخه کامل با توابع
+       ============================================================ */
+
+    // ---- ثابت‌ها ----
+    const PI  = Math.PI;
+    const E   = Math.E;
+    const PHI = (1 + Math.sqrt(5)) / 2;
+    const TAU = 2 * Math.PI;
+
+    // ---- حالت زاویه (DEG یا RAD) ----
+    let angleMode = 'DEG';
+
+    // ---- توابع کمکی ----
+    function toRad(x)   { return angleMode === 'DEG' ? x * PI / 180 : x; }
+    function fromRad(x) { return angleMode === 'DEG' ? x * 180 / PI : x; }
+
+    // ---- فاکتوریل ----
+    function factorial(n) {
+      if (n < 0 || n > 170 || !Number.isInteger(n)) {
+        throw new Error('فاکتوریل فقط برای اعداد صحیح ۰ تا ۱۷۰');
+      }
+      let r = 1;
+      for (let i = 2; i <= n; i++) r *= i;
+      return r;
+    }
+
+    // ---- گاما (برای اعداد حقیقی) ----
+    const LANCZOS = [
+      0.99999999999980993, 676.5203681218851, -1259.1392167224028,
+      771.32342877765313, -176.61502916214059, 12.507343278686905,
+      -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7
+    ];
+
+    function gamma(x) {
+      if (x <= 0 && Number.isInteger(x)) throw new Error('گاما در اعداد صحیح نامثبت تعریف نشده');
+      if (x < 0.5) return PI / (Math.sin(PI * x) * gamma(1 - x));
+      x -= 1;
+      let s = LANCZOS[0];
+      for (let i = 1; i < LANCZOS.length; i++) s += LANCZOS[i] / (x + i);
+      const t = x + 7.5;
+      return Math.sqrt(2 * PI) * Math.pow(t, x + 0.5) * Math.exp(-t) * s;
+    }
+
+    // ---- ترکیبیات ----
+    function nCr(n, r) {
+      if (n < 0 || r < 0 || r > n) throw new Error('nCr: باید n ≥ 0 و 0 ≤ r ≤ n');
+      r = Math.min(r, n - r);
+      let out = 1;
+      for (let i = 1; i <= r; i++) out = out * (n - r + i) / i;
+      return out;
+    }
+
+    function nPr(n, r) {
+      if (n < 0 || r < 0 || r > n) throw new Error('nPr: باید n ≥ 0 و 0 ≤ r ≤ n');
+      let out = 1;
+      for (let i = 0; i < r; i++) out *= n - i;
+      return out;
+    }
+
+    function gcd(a, b) {
+      a = Math.abs(a); b = Math.abs(b);
+      while (b) { const t = a % b; a = b; b = t; }
+      return a;
+    }
+
+    function lcm(a, b) {
+      if (a === 0 || b === 0) return 0;
+      return Math.abs(a * b) / gcd(a, b);
+    }
+
+    function mod(a, b) {
+      if (b === 0) throw new Error('mod: بخش‌پذیر نمی‌تواند صفر باشد');
+      return a - b * Math.floor(a / b);
+    }
+
+    // ---- جدول توابع ----
+    const FUNCTIONS = {
+      // مثلثاتی
+      sin:   { min: 1, max: 1, fn: a => Math.sin(toRad(a[0])) },
+      cos:   { min: 1, max: 1, fn: a => Math.cos(toRad(a[0])) },
+      tan:   { min: 1, max: 1, fn: a => Math.tan(toRad(a[0])) },
+      sec:   { min: 1, max: 1, fn: a => 1 / Math.cos(toRad(a[0])) },
+      csc:   { min: 1, max: 1, fn: a => 1 / Math.sin(toRad(a[0])) },
+      cot:   { min: 1, max: 1, fn: a => 1 / Math.tan(toRad(a[0])) },
+      asin:  { min: 1, max: 1, fn: a => fromRad(Math.asin(a[0])) },
+      acos:  { min: 1, max: 1, fn: a => fromRad(Math.acos(a[0])) },
+      atan:  { min: 1, max: 1, fn: a => fromRad(Math.atan(a[0])) },
+      atan2: { min: 2, max: 2, fn: a => fromRad(Math.atan2(a[0], a[1])) },
+
+      // هذلولوی
+      sinh:  { min: 1, max: 1, fn: a => Math.sinh(a[0]) },
+      cosh:  { min: 1, max: 1, fn: a => Math.cosh(a[0]) },
+      tanh:  { min: 1, max: 1, fn: a => Math.tanh(a[0]) },
+      asinh: { min: 1, max: 1, fn: a => Math.asinh(a[0]) },
+      acosh: { min: 1, max: 1, fn: a => Math.acosh(a[0]) },
+      atanh: { min: 1, max: 1, fn: a => Math.atanh(a[0]) },
+
+      // لگاریتم و نمایی
+      ln:   { min: 1, max: 1, fn: a => Math.log(a[0]) },
+      log:  { min: 1, max: 2, fn: a => {
+        if (a.length === 2) return Math.log(a[0]) / Math.log(a[1]);
+        return Math.log10(a[0]);
+      } },
+      log2: { min: 1, max: 1, fn: a => Math.log2(a[0]) },
+      exp:  { min: 1, max: 1, fn: a => Math.exp(a[0]) },
+
+      // ریشه و توان
+      sqrt: { min: 1, max: 1, fn: a => Math.sqrt(a[0]) },
+      cbrt: { min: 1, max: 1, fn: a => Math.cbrt(a[0]) },
+      root: { min: 2, max: 2, fn: a => {
+        const x = a[0], n = a[1];
+        if (n === 0) throw new Error('root: فرجه نمی‌تواند صفر باشد');
+        if (x >= 0) return Math.pow(x, 1 / n);
+        if (Number.isInteger(n) && Math.abs(n % 2) === 1) return -Math.pow(-x, 1 / n);
+        throw new Error('root: ریشه زوج از عدد منفی');
+      } },
+      pow:  { min: 2, max: 2, fn: a => Math.pow(a[0], a[1]) },
+
+      // قدر مطلق و علامت
+      abs:  { min: 1, max: 1, fn: a => Math.abs(a[0]) },
+      sign: { min: 1, max: 1, fn: a => Math.sign(a[0]) },
+
+      // گرد کردن
+      floor: { min: 1, max: 1, fn: a => Math.floor(a[0]) },
+      ceil:  { min: 1, max: 1, fn: a => Math.ceil(a[0]) },
+      trunc: { min: 1, max: 1, fn: a => Math.trunc(a[0]) },
+      frac:  { min: 1, max: 1, fn: a => a[0] - Math.trunc(a[0]) },
+      round: { min: 1, max: 2, fn: a => {
+        const d = a.length > 1 ? a[1] : 0;
+        const f = Math.pow(10, d);
+        return Math.round(a[0] * f) / f;
+      } },
+
+      // آمار
+      min:   { min: 1, max: 16, fn: a => Math.min.apply(null, a) },
+      max:   { min: 1, max: 16, fn: a => Math.max.apply(null, a) },
+      hypot: { min: 1, max: 16, fn: a => Math.hypot.apply(null, a) },
+
+      // ترکیبیات
+      fact:  { min: 1, max: 1, fn: a => factorial(a[0]) },
+      gamma: { min: 1, max: 1, fn: a => gamma(a[0]) },
+      ncr:   { min: 2, max: 2, fn: a => nCr(a[0], a[1]) },
+      npr:   { min: 2, max: 2, fn: a => nPr(a[0], a[1]) },
+      gcd:   { min: 2, max: 2, fn: a => gcd(a[0], a[1]) },
+      lcm:   { min: 2, max: 2, fn: a => lcm(a[0], a[1]) },
+      mod:   { min: 2, max: 2, fn: a => mod(a[0], a[1]) },
+
+      // متفرقه
+      rand:  { min: 0, max: 0, fn: () => Math.random() }
+    };
+
+    // ---- ثابت‌ها ----
+    const CONSTANTS = {
+      pi: PI,
+      e: E,
+      phi: PHI,
+      tau: TAU
+    };
+
+    /* ============================================================
+       پارسر — نسخه کامل با پشتیبانی از توابع چندآرگومانی
+       ============================================================ */
+    function evaluate(expr) {
+      let i = 0;
+
+      function skipSpaces() {
+        while (i < expr.length && /\s/.test(expr[i])) i++;
+      }
+
+      function parseAddSub() {
+        let left = parseMulDiv();
+        while (expr[i] === '+' || expr[i] === '-') {
+          const op = expr[i++];
+          const right = parseMulDiv();
+          left = op === '+' ? left + right : left - right;
+        }
+        return left;
+      }
+
+      function parseMulDiv() {
+        let left = parsePower();
+        while (expr[i] === '*' || expr[i] === '/') {
+          const op = expr[i++];
+          const right = parsePower();
+          if (op === '/' && right === 0) throw new Error('تقسیم بر صفر');
+          left = op === '*' ? left * right : left / right;
+        }
+        return left;
+      }
+
+      function parsePower() {
+        let base = parsePostfix();
+        if (expr[i] === '^') {
+          i++;
+          const exp = parseUnary();
+          return Math.pow(base, exp);
+        }
+        return base;
+      }
+
+      function parseUnary() {
+        skipSpaces();
+        if (expr[i] === '-') { i++; return -parseUnary(); }
+        if (expr[i] === '+') { i++; return parseUnary(); }
+        return parsePower();
+      }
+
+      function parsePostfix() {
+        let val = parsePrimary();
+        while (i < expr.length) {
+          if (expr[i] === '!') {
+            i++;
+            val = factorial(val);
+          } else if (expr[i] === '%') {
+            i++;
+            val = val / 100;
+          } else break;
+        }
+        return val;
+      }
+
+      function parsePrimary() {
+        skipSpaces();
+
+        // پرانتز
+        if (expr[i] === '(') {
+          i++;
+          const val = parseAddSub();
+          skipSpaces();
+          if (expr[i] !== ')') throw new Error('پرانتز بسته نیست');
+          i++;
+          return val;
+        }
+
+        // نام: تابع یا ثابت
+        if (/[a-zA-Z_]/.test(expr[i])) {
+          let name = '';
+          while (i < expr.length && /[a-zA-Z0-9_]/.test(expr[i])) name += expr[i++];
+          name = name.toLowerCase();
+
+          // تابع؟
+          if (FUNCTIONS[name]) {
+            skipSpaces();
+            if (expr[i] !== '(') {
+              throw new Error('بعد از ' + name + ' پرانتز لازم است');
+            }
+            i++; // رد کردن (
+            const args = [];
+            if (expr[i] === ')') {
+              i++; // رد کردن )
+            } else {
+              while (true) {
+                args.push(parseAddSub());
+                skipSpaces();
+                if (expr[i] === ',') { i++; continue; }
+                if (expr[i] === ')') { i++; break; }
+                throw new Error('کاما یا پرانتز بسته انتظار می‌رفت');
+              }
+            }
+            const def = FUNCTIONS[name];
+            if (args.length < def.min || args.length > def.max) {
+              const exp = def.min === def.max ? def.min : def.min + ' تا ' + def.max;
+              throw new Error(name + ': تعداد آرگومان ' + exp + ' است');
+            }
+            return def.fn(args);
+          }
+
+          // ثابت؟
+          if (Object.prototype.hasOwnProperty.call(CONSTANTS, name)) {
+            return CONSTANTS[name];
+          }
+
+          throw new Error('نام ناشناخته: ' + name);
+        }
+
+        // عدد
+        return parseNumber();
+      }
+
+      function parseNumber() {
+        skipSpaces();
+        let s = '';
+        while (i < expr.length && /[0-9.]/.test(expr[i])) s += expr[i++];
+        if (!s) throw new Error('عدد انتظار می‌رفت');
+        const n = parseFloat(s);
+        if (isNaN(n)) throw new Error('عدد نامعتبر');
+        return n;
+      }
+
+      const value = parseAddSub();
+      skipSpaces();
+      if (i < expr.length) throw new Error('کاراکتر اضافی: ' + expr[i]);
+      return value;
+    }
+
+    /* ============================================================
+       رابط کاربری
+       ============================================================ */
+    const exprInput = document.getElementById('exprInput');
+    const resultEl  = document.getElementById('result');
+
+    function calculate() {
+      const text = exprInput.value.trim();
+      if (!text) { resultEl.textContent = '0'; return; }
+      try {
+        resultEl.textContent = evaluate(text);
+        resultEl.style.color = '#5eead4';
+      } catch (err) {
+        resultEl.textContent = 'خطا: ' + err.message;
+        resultEl.style.color = '#fb7185';
+      }
+    }
+
+    // دکمه‌ها
+    document.querySelectorAll('.key').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const ins = btn.dataset.ins;
+
+        if (ins === 'C') {
+          exprInput.value = '';
+          resultEl.textContent = '0';
+          resultEl.style.color = '#5eead4';
+        } else if (ins === '⌫') {
+          exprInput.value = exprInput.value.slice(0, -1);
+        } else if (ins === '=') {
+          calculate();
+        } else {
+          exprInput.value += ins;
+        }
+      });
+    });
+
+    // ---- دکمه تغییر واحد زاویه ----
+    const angleBtn = document.getElementById('angleBtn');
+    angleBtn.addEventListener('click', () => {
+      angleMode = angleMode === 'DEG' ? 'RAD' : 'DEG';
+      angleBtn.textContent = angleMode;
+      angleBtn.title = angleMode === 'DEG' ? 'درجه' : 'رادیان';
+    });
+
+    // ---- تب‌های صفحه‌کلید ----
+    document.querySelectorAll('.pad-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        const pad = tab.dataset.pad;
+
+        document.querySelectorAll('.pad-tab').forEach(t => {
+          t.classList.toggle('active', t === tab);
+        });
+
+        document.getElementById('basicPad').hidden = pad !== 'basic';
+        document.getElementById('sciPad').hidden   = pad !== 'sci';
+      });
+    });
+  </script>
+</body>
+</html>
